@@ -1,0 +1,11 @@
+html, body, #root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+}
+
+/* asegurar que controles de form hereden la fuente (browsers no lo hacen por default) */
+button, input, select, textarea {
+  font-family: inherit;
+}

@@ -1,0 +1,52 @@
+name: Deploy to VPS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, geovisor]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync code to server
+        run: |
+          rsync -az --delete \
+            --exclude='.git' \
+            --exclude='node_modules' \
+            --exclude='*/node_modules' \
+            --exclude='frontend/dist' \
+            --exclude='.env' \
+            --exclude='.env.local' \
+            --exclude='uploads' \
+            --exclude='rasters' \
+            ./ /srv/cartografia-electoral/
+
+      - name: Build frontend (native Bun)
+        run: |
+          cd /srv/cartografia-electoral/frontend
+          bun install --frozen-lockfile
+          bun run build
+
+      - name: Install backend deps (npm)
+        run: |
+          cd /srv/cartografia-electoral/backend
+          npm install
+
+      - name: Restart backend service
+        run: sudo systemctl restart cartografia-backend
+
+      - name: Build and restart nginx container
+        run: |
+          cd /srv/cartografia-electoral
+          docker compose -f docker-compose.prod.yml build --no-cache nginx
+          docker compose -f docker-compose.prod.yml up -d --force-recreate nginx
+          echo "--- Container status ---"
+          docker compose -f docker-compose.prod.yml ps
